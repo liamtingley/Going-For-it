@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Going for It · NFL Fourth-Down Explorer, 2010–2025</title>
+<style>
+  :root {
+    --surface: #fcfcfb; --panel: #ffffff; --border: #e4e3df;
+    --ink: #0b0b0b; --ink-2: #52514e; --ink-3: #8a8984; --grid: #ecebe7;
+    --league: #52514e; --team: #2a78d6; --accent: #eb6834;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--surface); color: var(--ink);
+         font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  header { padding: 28px 32px 8px; max-width: 1280px; margin: 0 auto; }
+  .kicker { font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--ink-3); font-weight: 600; }
+  h1 { margin: 4px 0 6px; font-size: 28px; letter-spacing: -.01em; }
+  .sub { color: var(--ink-2); margin: 0; max-width: 760px; }
+  .filters { display: flex; flex-wrap: wrap; gap: 14px; align-items: end;
+             padding: 16px 32px; max-width: 1280px; margin: 0 auto; }
+  .filters label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--ink-2); font-weight: 600; }
+  select { font: inherit; padding: 6px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--panel); min-width: 150px; }
+  .seg { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+  .seg button { font: inherit; border: 0; background: var(--panel); padding: 6px 12px; cursor: pointer; color: var(--ink-2); }
+  .seg button.on { background: var(--ink); color: #fff; }
+  main { display: grid; grid-template-columns: 1.15fr 1fr; gap: 20px; padding: 8px 32px 24px; max-width: 1280px; margin: 0 auto; }
+  @media (max-width: 980px) { main { grid-template-columns: 1fr; } }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 18px 20px 14px; }
+  .card h2 { font-size: 16px; margin: 0 0 2px; }
+  .card .note { font-size: 12px; color: var(--ink-3); margin: 0 0 8px; }
+  .legend { display: flex; gap: 16px; font-size: 12px; color: var(--ink-2); margin: 4px 0 0; flex-wrap: wrap; }
+  .legend i { display: inline-block; width: 18px; height: 0; border-top: 2px solid; vertical-align: middle; margin-right: 6px; }
+  .axis text { fill: var(--ink-2); font-size: 11px; }
+  .axis path, .axis line { stroke: var(--border); }
+  .grid line { stroke: var(--grid); }
+  .grid path { display: none; }
+  .axis-title { fill: var(--ink-2); font-size: 11px; font-weight: 600; }
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; padding: 0 32px 8px; max-width: 1280px; margin: 0 auto; }
+  @media (max-width: 980px) { .stats { grid-template-columns: repeat(2, 1fr); } }
+  .stat { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 12px 16px; }
+  .stat b { display: block; font-size: 24px; letter-spacing: -.01em; }
+  .stat span { font-size: 12px; color: var(--ink-2); }
+  #tip { position: fixed; pointer-events: none; background: #fff; border: 1px solid var(--border);
+         border-radius: 8px; padding: 8px 10px; font-size: 12px; box-shadow: 0 4px 16px rgba(0,0,0,.08); opacity: 0; transition: opacity .1s; max-width: 260px; }
+  #tip .t { font-weight: 700; margin-bottom: 2px; }
+  #tip .w { color: var(--accent); font-weight: 600; }
+  .cell { cursor: pointer; }
+  .cell.thin { opacity: .35; }
+  .scale { display:flex; align-items:center; gap:8px; font-size:11px; color:var(--ink-2); margin-top:6px; }
+  .scale .bar { width: 160px; height: 10px; border-radius: 3px; }
+  footer { max-width: 1280px; margin: 0 auto; padding: 4px 32px 32px; color: var(--ink-3); font-size: 12px; }
+  footer a { color: var(--ink-2); }
+  details { margin-top: 8px; font-size: 12px; color: var(--ink-2); }
+  table { border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+  td, th { padding: 2px 10px 2px 0; text-align: right; }
+  th:first-child, td:first-child { text-align: left; }
+</style>
+</head>
+<body>
+<header>
+  <div class="kicker">Going for It · NFL fourth-down explorer</div>
+  <h1>How often do NFL teams go for it on fourth down?</h1>
+  <p class="sub">Every regular-season fourth down from 2010 to 2025 (60,679 plays). <b>Attempt rate</b> = go-for-it plays ÷ (go-for-it + punts + field-goal tries). Filters apply to both charts. Click a season on the trend line to update the heatmap.</p>
+</header>
+
+<section class="filters">
+  <label>Team <select id="f-team"></select></label>
+  <label>Score <select id="f-score"></select></label>
+  <label>Time <select id="f-time"></select></label>
+  <label>Heatmap season(s) <select id="f-season"></select></label>
+  <label>Heatmap shows
+    <span class="seg" id="f-mode">
+      <button data-v="rate" class="on">Attempt rate</button>
+      <button data-v="change">Change vs 2010–14</button>
+    </span>
+  </label>
+</section>
+
+<section class="stats" id="stats"></section>
+
+<main>
+  <div class="card">
+    <h2 id="line-title">Fourth-down attempt rate by season</h2>
+    <p class="note" id="line-note">League-wide vs. selected team</p>
+    <div id="line"></div>
+    <div class="legend" id="line-legend"></div>
+  </div>
+  <div class="card">
+    <h2 id="heat-title">Where teams go for it</h2>
+    <p class="note" id="heat-note"></p>
+    <div id="heat"></div>
+    <div class="scale" id="heat-scale"></div>
+    <details><summary>Table view</summary><div id="heat-table"></div></details>
+  </div>
+</main>
+
+<footer>
+  Data: <a href="https://github.com/nflverse/nflverse-data">nflverse play-by-play</a> (CC-BY 4.0), regular season only.
+  Excludes plays nullified by penalty, kneels and spikes. Cells with fewer than 20 opportunities are faded.
+</footer>
+<div id="tip"></div>
+
+<script src="lib/d3.min.js"></script>
+<script>
+const FIELD = ["Own 1-25", "Own 26-49", "Midfield (O50-D40)", "Opp 39-20", "Red zone (Opp 19-1)"];
+const FIELD_LBL = ["Own 1–25", "Own 26–49", "Midfield", "Opp 39–20", "Red zone"];
+const DIST = ["11+", "7-10", "4-6", "2-3", "1"];          // top -> bottom
+const DIST_LBL = {"1":"1 yd", "2-3":"2–3 yd", "4-6":"4–6 yd", "7-10":"7–10 yd", "11+":"11+ yd"};
+const SCORE = ["Trail 9+", "Trail 1-8", "Tied", "Lead 1-8", "Lead 9+"];
+const TIME = ["Q1-Q3", "Q4", "OT"];
+const MIN_N = 20;
+const st = { team: "ALL", score: "ALL", time: "ALL", season: "2025", mode: "rate" };
+const pct = d3.format(".0%"), pct1 = d3.format(".1%");
+const tip = d3.select("#tip");
+let rows;
+
+d3.json("data/fourth_down_agg.json").then(raw => {
+  const c = raw.cols;
+  rows = raw.rows.map(r => Object.fromEntries(c.map((k, i) => [k, r[i]])));
+  const teams = [...new Set(rows.map(r => r.posteam))].sort();
+  opt("#f-team", [["ALL", "League only"], ...teams.map(t => [t, t])]);
+  opt("#f-score", [["ALL", "All scores"], ...SCORE.map(s => [s, s.replace("-", "–")])]);
+  opt("#f-time", [["ALL", "All times"], ...TIME.map(s => [s, s.replace("-", "–")])]);
+  const seasons = d3.range(2010, 2026).reverse();
+  opt("#f-season", [["2021-2025", "2021–25"], ["2010-2014", "2010–14"],
+                    ...seasons.map(s => [String(s), String(s)])]);
+  d3.select("#f-season").property("value", st.season);
+  ["team", "score", "time", "season"].forEach(k =>
+    d3.select("#f-" + k).on("change", e => { st[k] = e.target.value; draw(); }));
+  seg("#f-mode", "mode");
+  draw();
+  window.addEventListener("resize", draw);
+});
+
+function opt(sel, pairs) {
+  d3.select(sel).selectAll("option").data(pairs).join("option")
+    .attr("value", d => d[0]).text(d => d[1]);
+}
+function seg(sel, key) {
+  d3.selectAll(sel + " button").on("click", e => {
+    st[key] = e.target.dataset.v;
+    d3.selectAll(sel + " button").classed("on", function () { return this.dataset.v === st[key]; });
+    draw();
+  });
+}
+function seasonRange(s) {
+  if (s.includes("-")) { const [a, b] = s.split("-").map(Number); return [a, b]; }
+  return [+s, +s];
+}
+function filt(extra = {}) {
+  const f = { ...st, ...extra };
+  return rows.filter(r =>
+    (f.team === "ALL" || r.posteam === f.team) &&
+    (f.score === "ALL" || r.score_bin === f.score) &&
+    (f.time === "ALL" || r.time_bin === f.time));
+}
+function sum(arr) { return arr.reduce((a, r) => (a.n += r.n, a.g += r.g, a), { n: 0, g: 0 }); }
+function showTip(e, html) {
+  tip.html(html).style("opacity", 1);
+  const w = tip.node().offsetWidth;
+  const x = e.clientX + 14 + w > innerWidth ? e.clientX - w - 14 : e.clientX + 14;
+  tip.style("left", x + "px").style("top", (e.clientY + 14) + "px");
+}
+const hideTip = () => tip.style("opacity", 0);
+
+function draw() { drawStats(); drawLine(); drawHeat(); }
+
+function drawStats() {
+  const lg = filt({ team: "ALL" });
+  const a = sum(lg.filter(r => r.season === 2010)), b = sum(lg.filter(r => r.season === 2025));
+  const s1 = sum(lg.filter(r => r.season === 2010 && r.dist_bin === "1"));
+  const s2 = sum(lg.filter(r => r.season === 2025 && r.dist_bin === "1"));
+  const items = [
+    [pct1(a.g / a.n), "League attempt rate, 2010"],
+    [pct1(b.g / b.n), "League attempt rate, 2025"],
+    [pct(s1.g / s1.n) + " → " + pct(s2.g / s2.n), "4th-and-1 attempt rate, 2010 → 2025"],
+    [d3.format(",")(lg.reduce((t, r) => t + r.n, 0)), "Fourth-down decisions in current filter, 2010–25"],
+  ];
+  d3.select("#stats").selectAll(".stat").data(items).join("div").attr("class", "stat")
+    .html(d => `<b>${d[0]}</b><span>${d[1]}</span>`);
+}
+
+function series(data) {
+  return d3.range(2010, 2026).map(s => {
+    const t = sum(data.filter(r => r.season === s));
+    return { season: s, rate: t.n ? t.g / t.n : null, n: t.n, g: t.g };
+  });
+}
+
+function drawLine() {
+  const el = d3.select("#line"); el.selectAll("*").remove();
+  const W = el.node().clientWidth, H = 330, m = { t: 12, r: 56, b: 40, l: 48 };
+  const svg = el.append("svg").attr("width", W).attr("height", H);
+  const league = series(filt({ team: "ALL" }));
+  const team = st.team !== "ALL" ? series(filt()) : null;
+  const all = [...league, ...(team || [])];
+  const ymax = d3.max(all, d => d.rate || 0);
+  const x = d3.scaleLinear([2010, 2025], [m.l, W - m.r]);
+  const y = d3.scaleLinear([0, Math.max(0.05, ymax * 1.12)], [H - m.b, m.t]).nice();
+  svg.append("g").attr("class", "grid").attr("transform", `translate(${m.l},0)`)
+    .call(d3.axisLeft(y).ticks(5).tickSize(-(W - m.l - m.r)).tickFormat(""));
+  svg.append("g").attr("class", "axis").attr("transform", `translate(0,${H - m.b})`)
+    .call(d3.axisBottom(x).ticks(8).tickFormat(d3.format("d")));
+  svg.append("g").attr("class", "axis").attr("transform", `translate(${m.l},0)`)
+    .call(d3.axisLeft(y).ticks(5).tickFormat(pct)).select(".domain").remove();
+  svg.append("text").attr("class", "axis-title").attr("x", (m.l + W - m.r) / 2).attr("y", H - 6).attr("text-anchor", "middle").text("Season");
+  svg.append("text").attr("class", "axis-title").attr("transform", `translate(12,${(H - m.b + m.t) / 2}) rotate(-90)`).attr("text-anchor", "middle").text("Attempt rate");
+
+  // highlight selected heatmap season(s)
+  const [a, b] = seasonRange(st.season);
+  svg.append("rect").attr("x", x(a) - 8).attr("width", x(b) - x(a) + 16).attr("y", m.t).attr("height", H - m.b - m.t)
+    .attr("fill", "#2a78d6").attr("opacity", .07).attr("rx", 4);
+
+  const line = d3.line().defined(d => d.rate != null).x(d => x(d.season)).y(d => y(d.rate));
+  const sets = [];
+  sets.push({ d: league, key: "rate", color: "var(--league)", label: "League" });
+  if (team) sets.push({ d: team, key: "rate", color: "var(--team)", label: st.team });
+  sets.forEach(s => {
+    svg.append("path").datum(s.d).attr("fill", "none").attr("stroke", s.color).attr("stroke-width", 2)
+      .attr("d", line);
+    const last = s.d[s.d.length - 1];
+    if (last[s.key] != null)
+      svg.append("text").attr("x", x(2025) + 6).attr("y", y(last[s.key]) + 4).attr("font-size", 11)
+        .attr("fill", "var(--ink-2)").attr("font-weight", 600).text(pct(last[s.key]));
+  });
+  [league, team].filter(Boolean).forEach((d, i) =>
+    svg.append("g").selectAll("circle").data(d.filter(p => p.rate != null)).join("circle")
+      .attr("cx", p => x(p.season)).attr("cy", p => y(p.rate)).attr("r", 3.5)
+      .attr("fill", i ? "var(--team)" : "var(--league)").attr("stroke", "#fff").attr("stroke-width", 1.5));
+
+  d3.select("#line-legend").html(sets.map(s =>
+    `<span><i style="border-color:${s.color}"></i>${s.label}</span>`).join(""));
+
+  // crosshair + click target
+  const cross = svg.append("line").attr("y1", m.t).attr("y2", H - m.b).attr("stroke", "var(--ink-3)").attr("stroke-width", 1).attr("opacity", 0);
+  svg.append("rect").attr("x", m.l).attr("y", m.t).attr("width", W - m.l - m.r).attr("height", H - m.b - m.t)
+    .attr("fill", "transparent").style("cursor", "pointer")
+    .on("mousemove", e => {
+      const s = Math.round(x.invert(d3.pointer(e)[0]));
+      cross.attr("x1", x(s)).attr("x2", x(s)).attr("opacity", 1);
+      const L = league[s - 2010], T = team && team[s - 2010];
+      let h = `<div class="t">${s} season</div>League: <b>${pct1(L.rate)}</b> (${L.g} of ${L.n})`;
+      if (T) h += `<br>${st.team}: <b>${T.rate != null ? pct1(T.rate) : "–"}</b> (${T.g} of ${T.n})`;
+      h += `<br><span style="color:var(--ink-3)">Click to show ${s} in heatmap</span>`;
+      showTip(e, h);
+    })
+    .on("mouseleave", () => { cross.attr("opacity", 0); hideTip(); })
+    .on("click", e => {
+      st.season = String(Math.round(x.invert(d3.pointer(e)[0])));
+      d3.select("#f-season").property("value", st.season); draw();
+    });
+  const scope = [st.score !== "ALL" ? st.score.replace("-", "–") : null, st.time !== "ALL" ? st.time.replace("-", "–") : null].filter(Boolean).join(", ");
+  d3.select("#line-note").text((team ? `League vs. ${st.team}` : "League-wide") + (scope ? ` · ${scope}` : " · all situations"));
+}
+
+function cellStats(data, s) {
+  const [a, b] = seasonRange(s);
+  const m = new Map();
+  data.filter(r => r.season >= a && r.season <= b).forEach(r => {
+    const k = r.field_bin + "|" + r.dist_bin;
+    const c = m.get(k) || { n: 0, g: 0 }; c.n += r.n; c.g += r.g; m.set(k, c);
+  });
+  return m;
+}
+
+function drawHeat() {
+  const el = d3.select("#heat"); el.selectAll("*").remove();
+  const W = el.node().clientWidth, H = 330, m = { t: 8, r: 8, b: 48, l: 64 };
+  const svg = el.append("svg").attr("width", W).attr("height", H);
+  const data = filt();
+  const cur = cellStats(data, st.season), base = cellStats(data, "2010-2014");
+  const x = d3.scaleBand(FIELD, [m.l, W - m.r]).padding(0.04);
+  const y = d3.scaleBand(DIST, [m.t, H - m.b]).padding(0.06);
+  const change = st.mode === "change";
+  const color = change
+    ? d3.scaleLinear([-0.2, 0, 0.45], ["#256abf", "#f2f1ee", "#c4441b"]).clamp(true)
+    : d3.scaleSequential([0, 1], d3.interpolateRgb("#eef4fc", "#0d366b"));
+
+  const cells = [];
+  FIELD.forEach(f => DIST.forEach(d => {
+    const k = f + "|" + d, c = cur.get(k) || { n: 0, g: 0 }, b0 = base.get(k) || { n: 0, g: 0 };
+    const rate = c.n ? c.g / c.n : null, brate = b0.n ? b0.g / b0.n : null;
+    cells.push({ f, d, n: c.n, g: c.g, rate, brate, bn: b0.n,
+                 val: change ? (rate != null && brate != null ? rate - brate : null) : rate });
+  }));
+  const g = svg.append("g").selectAll("g").data(cells).join("g").attr("class", d => "cell" + (d.n < MIN_N || (change && d.bn < MIN_N) ? " thin" : ""))
+    .attr("transform", d => `translate(${x(d.f)},${y(d.d)})`);
+  g.append("rect").attr("width", x.bandwidth()).attr("height", y.bandwidth()).attr("rx", 4)
+    .attr("fill", d => d.val == null ? "#f2f1ee" : color(d.val));
+  g.append("text").attr("x", x.bandwidth() / 2).attr("y", y.bandwidth() / 2 + 4).attr("text-anchor", "middle")
+    .attr("font-size", 12).attr("font-weight", 600)
+    .attr("fill", d => d.val == null ? "var(--ink-3)" : (change ? (Math.abs(d.val) > .25 ? "#fff" : "var(--ink)") : (d.val > .45 ? "#fff" : "var(--ink)")))
+    .text(d => d.val == null ? "–" : change ? (Math.round(d.val * 100) === 0 ? "0" : (d.val > 0 ? "+" : "−") + Math.round(Math.abs(d.val) * 100)) : pct(d.val));
+  g.on("mousemove", (e, d) => {
+    let h = `<div class="t">4th & ${DIST_LBL[d.d]} · ${FIELD_LBL[FIELD.indexOf(d.f)]}</div>`;
+    h += `${st.season.replace("-", "–")}: <b>${d.rate != null ? pct1(d.rate) : "–"}</b> (${d.g} of ${d.n} opportunities)`;
+    h += `<br>2010–14: ${d.brate != null ? pct1(d.brate) : "–"} (${d.bn} opps)`;
+    if (d.n < MIN_N) h += `<br><span class="w">Small sample: fewer than ${MIN_N} opportunities</span>`;
+    showTip(e, h);
+  }).on("mouseleave", hideTip);
+
+  svg.append("g").attr("class", "axis").attr("transform", `translate(0,${H - m.b})`)
+    .call(d3.axisBottom(x).tickSize(0).tickFormat((d, i) => FIELD_LBL[i])).select(".domain").remove();
+  svg.append("g").attr("class", "axis").attr("transform", `translate(${m.l},0)`)
+    .call(d3.axisLeft(y).tickSize(0).tickFormat(d => DIST_LBL[d])).select(".domain").remove();
+  svg.append("text").attr("class", "axis-title").attr("x", (m.l + W - m.r) / 2).attr("y", H - 8).attr("text-anchor", "middle").text("Field position (offense driving →)");
+  svg.append("text").attr("class", "axis-title").attr("transform", `translate(12,${(H - m.b) / 2}) rotate(-90)`).attr("text-anchor", "middle").text("Yards to go");
+
+  const lab = st.season.replace("-", "–");
+  d3.select("#heat-title").text(change ? `Change in attempt rate: ${lab} vs. 2010–14` : `Where teams go for it · ${lab}`);
+  d3.select("#heat-note").text(change ? "Percentage points. Orange = more aggressive than 2010–14." : "Share of fourth downs where the offense went for it." + (st.team !== "ALL" ? ` Team: ${st.team}.` : ""));
+  const grad = change ? "linear-gradient(90deg,#256abf,#f2f1ee 31%,#c4441b)" : "linear-gradient(90deg,#eef4fc,#0d366b)";
+  d3.select("#heat-scale").html(change ? `<span>−20</span><span class="bar" style="background:${grad}"></span><span>+45 pts</span><span style="margin-left:12px;opacity:.6">Faded = fewer than ${MIN_N} plays</span>`
+    : `<span>0%</span><span class="bar" style="background:${grad}"></span><span>100%</span><span style="margin-left:12px;opacity:.6">Faded = fewer than ${MIN_N} plays</span>`);
+  // table view
+  const tb = `<table><tr><th>Yards to go</th>${FIELD_LBL.map(f => `<th>${f}</th>`).join("")}</tr>` +
+    DIST.slice().reverse().map(d => `<tr><td>${DIST_LBL[d]}</td>${FIELD.map(f => { const c = cells.find(z => z.f === f && z.d === d); return `<td>${c.val == null ? "–" : change ? (c.val * 100).toFixed(0) : pct(c.val)} <span style="color:var(--ink-3)">(${c.n})</span></td>`; }).join("")}</tr>`).join("") + "</table>";
+  d3.select("#heat-table").html(tb);
+}
+</script>
+</body>
+</html>
