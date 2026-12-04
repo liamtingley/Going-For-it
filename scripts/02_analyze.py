@@ -169,6 +169,7 @@ json.dump({"coaches": web_coach,
            "or_situation": float(rb.loc["Situation only", "or_2025"]),
            "or_coach": float(rb.loc["+ head-coach fixed effects", "or_2025"]),
            "or_full": float(rb.loc["+ coach FE + home, wind, spread", "or_2025"]),
+           "robustness": rob[["model", "or_2025", "ci_low", "ci_high"]].to_dict("records"),
            "ci_full": [float(rb.loc["+ coach FE + home, wind, spread", "ci_low"]),
                        float(rb.loc["+ coach FE + home, wind, spread", "ci_high"])]},
           open(WEB / "coaches.json", "w"), indent=1)
@@ -190,9 +191,15 @@ res["team_rate_sd"] = spread.round(4).to_dict()
 print("\nteam rate SD by season:\n", spread.round(3))
 
 # 5. web export -------------------------------------------------------------
+# n = opportunities, g = go-for-it attempts, nn / ng = the same in neutral situations,
+# c = attempts that converted (for the conversion-rate view)
+df["nn_"] = df.neutral
+df["ng_"] = df.go * df.neutral
+df["c_"] = (df.go * df.fourth_down_converted.fillna(0)).astype(int)
 agg = (df.groupby(["season", "posteam", "field_bin", "dist_bin", "score_bin", "time_bin"])
-         .agg(n=("go", "size"), g=("go", "sum")).reset_index())
-keys = ["season", "posteam", "field_bin", "dist_bin", "score_bin", "time_bin", "n", "g"]
+         .agg(n=("go", "size"), g=("go", "sum"), nn=("nn_", "sum"), ng=("ng_", "sum"), c=("c_", "sum"))
+         .reset_index())
+keys = ["season", "posteam", "field_bin", "dist_bin", "score_bin", "time_bin", "n", "g", "nn", "ng", "c"]
 json.dump({"cols": keys, "rows": agg[keys].values.tolist()},
           open(WEB / "fourth_down_agg.json", "w"), separators=(",", ":"), default=int)
 team.round(3).to_csv(P / "team_season.csv", index=False)

@@ -85,8 +85,11 @@
 
 <main>
   <div class="card">
-    <h2 id="line-title">Fourth-down attempt rate by season</h2>
-    <p class="note" id="line-note">League-wide vs. selected team</p>
+    <div style="display:flex;justify-content:space-between;align-items:start;gap:12px;flex-wrap:wrap">
+      <div><h2 id="line-title">Fourth-down attempt rate by season</h2>
+      <p class="note" id="line-note">League-wide vs. selected team</p></div>
+      <span class="seg" id="f-metric"><button data-v="rate" class="on">All plays</button><button data-v="neutral">Neutral situations</button><button data-v="conv">Conversion rate</button></span>
+    </div>
     <div id="line"></div>
     <div class="legend" id="line-legend"></div>
   </div>
@@ -106,6 +109,7 @@
       <span class="seg" id="f-dots"><button data-v="team" class="on">Teams</button><button data-v="coach">Head coaches</button></span>
     </div>
     <p class="callout" id="dot-callout"></p>
+    <div id="forest" style="margin-bottom:14px"></div>
     <div id="dots"></div>
     <div class="legend"><span><b style="color:#a8a7a1">●</b> 2010–14</span><span><b style="color:var(--team)">●</b> 2021–25</span>
       <span style="color:var(--ink-3)" id="dot-hint">Click a team to select it in the charts above.</span></div>
@@ -126,7 +130,18 @@ const DIST_LBL = {"1":"1 yd", "2-3":"2–3 yd", "4-6":"4–6 yd", "7-10":"7–10
 const SCORE = ["Trail 9+", "Trail 1-8", "Tied", "Lead 1-8", "Lead 9+"];
 const TIME = ["Q1-Q3", "Q4", "OT"];
 const MIN_N = 20;
-const st = { team: "ALL", score: "ALL", time: "ALL", season: "2025", mode: "rate", dots: "team" };
+const st = { team: "ALL", score: "ALL", time: "ALL", season: "2025", mode: "rate", dots: "team", metric: "rate" };
+// what the trend line plots: numerator / denominator columns in the data
+const METRIC = {
+  rate:    { num: "g",  den: "n",  title: "Fourth-down attempt rate by season", axis: "Attempt rate",
+             what: "went for it", of: "fourth downs" },
+  neutral: { num: "ng", den: "nn", title: "Attempt rate in neutral situations", axis: "Attempt rate (neutral)",
+             what: "went for it", of: "neutral fourth downs",
+             note: "Neutral = regulation, win probability 10–90%, more than 2 min left in the half." },
+  conv:    { num: "c",  den: "g",  title: "Conversion rate on fourth-down attempts", axis: "Conversion rate",
+             what: "converted", of: "attempts",
+             note: "Share of go-for-it attempts that gained a first down or touchdown." },
+};
 let coachData = null;
 const pct = d3.format(".0%"), pct1 = d3.format(".1%");
 const tip = d3.select("#tip");
@@ -148,6 +163,7 @@ Promise.all([d3.json("data/fourth_down_agg.json"), d3.json("data/coaches.json")]
     d3.select("#f-" + k).on("change", e => { st[k] = e.target.value; draw(); }));
   seg("#f-mode", "mode");
   seg("#f-dots", "dots");
+  seg("#f-metric", "metric");
   draw();
   window.addEventListener("resize", draw);
 });
@@ -183,7 +199,7 @@ function showTip(e, html) {
 }
 const hideTip = () => tip.style("opacity", 0);
 
-function draw() { drawStats(); drawLine(); drawHeat(); drawDots(); }
+function draw() { drawStats(); drawLine(); drawHeat(); drawDots(); drawForest(); }
 
 function drawStats() {
   const lg = filt({ team: "ALL" });
@@ -201,9 +217,11 @@ function drawStats() {
 }
 
 function series(data) {
+  const M = METRIC[st.metric];
   return d3.range(2010, 2026).map(s => {
-    const t = sum(data.filter(r => r.season === s));
-    return { season: s, rate: t.n ? t.g / t.n : null, n: t.n, g: t.g };
+    const rs = data.filter(r => r.season === s);
+    const num = d3.sum(rs, r => r[M.num]), den = d3.sum(rs, r => r[M.den]);
+    return { season: s, rate: den ? num / den : null, n: den, g: num };
   });
 }
 
@@ -216,7 +234,7 @@ function drawLine() {
   const all = [...league, ...(team || [])];
   const ymax = d3.max(all, d => d.rate || 0);
   const x = d3.scaleLinear([2010, 2025], [m.l, W - m.r]);
-  const y = d3.scaleLinear([0, Math.max(0.05, ymax * 1.12)], [H - m.b, m.t]).nice();
+  const y = d3.scaleLinear([0, Math.max(st.metric === "conv" ? 0.7 : 0.05, ymax * 1.12)], [H - m.b, m.t]).nice();
   svg.append("g").attr("class", "grid").attr("transform", `translate(${m.l},0)`)
     .call(d3.axisLeft(y).ticks(5).tickSize(-(W - m.l - m.r)).tickFormat(""));
   svg.append("g").attr("class", "axis").attr("transform", `translate(0,${H - m.b})`)
@@ -224,7 +242,12 @@ function drawLine() {
   svg.append("g").attr("class", "axis").attr("transform", `translate(${m.l},0)`)
     .call(d3.axisLeft(y).ticks(5).tickFormat(pct)).select(".domain").remove();
   svg.append("text").attr("class", "axis-title").attr("x", (m.l + W - m.r) / 2).attr("y", H - 6).attr("text-anchor", "middle").text("Season");
-  svg.append("text").attr("class", "axis-title").attr("transform", `translate(12,${(H - m.b + m.t) / 2}) rotate(-90)`).attr("text-anchor", "middle").text("Attempt rate");
+  svg.append("text").attr("class", "axis-title").attr("transform", `translate(12,${(H - m.b + m.t) / 2}) rotate(-90)`).attr("text-anchor", "middle").text(METRIC[st.metric].axis);
+  if (st.metric === "conv") {
+    svg.append("line").attr("x1", m.l).attr("x2", W - m.r).attr("y1", y(.5)).attr("y2", y(.5))
+      .attr("stroke", "var(--ink-3)").attr("stroke-dasharray", "3 3");
+    svg.append("text").attr("x", m.l + 4).attr("y", y(.5) - 5).attr("font-size", 10).attr("fill", "var(--ink-3)").text("50%");
+  }
 
   // highlight selected heatmap season(s)
   const [a, b] = seasonRange(st.season);
@@ -259,7 +282,7 @@ function drawLine() {
       const s = Math.round(x.invert(d3.pointer(e)[0]));
       cross.attr("x1", x(s)).attr("x2", x(s)).attr("opacity", 1);
       const L = league[s - 2010], T = team && team[s - 2010];
-      let h = `<div class="t">${s} season</div>League: <b>${pct1(L.rate)}</b> (${L.g} of ${L.n})`;
+      let h = `<div class="t">${s} season</div>League: <b>${pct1(L.rate)}</b> (${L.g} of ${L.n} ${METRIC[st.metric].of} ${METRIC[st.metric].what})`;
       if (T) h += `<br>${st.team}: <b>${T.rate != null ? pct1(T.rate) : "–"}</b> (${T.g} of ${T.n})`;
       h += `<br><span style="color:var(--ink-3)">Click to show ${s} in heatmap</span>`;
       showTip(e, h);
@@ -270,7 +293,9 @@ function drawLine() {
       d3.select("#f-season").property("value", st.season); draw();
     });
   const scope = [st.score !== "ALL" ? st.score.replace("-", "–") : null, st.time !== "ALL" ? st.time.replace("-", "–") : null].filter(Boolean).join(", ");
-  d3.select("#line-note").text((team ? `League vs. ${st.team}` : "League-wide") + (scope ? ` · ${scope}` : " · all situations"));
+  d3.select("#line-title").text(METRIC[st.metric].title);
+  d3.select("#line-note").text((team ? `League vs. ${st.team}` : "League-wide") + (scope ? ` · ${scope}` : " · all situations")
+    + (METRIC[st.metric].note ? ". " + METRIC[st.metric].note : ""));
 }
 
 function cellStats(data, s) {
@@ -414,6 +439,34 @@ function drawDots() {
   d3.select("#dot-note").text(coachMode
     ? "Same head coach, 2010–14 vs 2021–25, all situations (score/time filters don't apply). Dashed lines = league. Numbers = change in points."
     : "Attempt rate by team, sorted by 2021–25 · " + (scope || "all situations") + ". Numbers = change in points.");
+}
+function drawForest() {
+  // odds ratio of going for it, 2025 vs 2010, under each regression model (95% CI)
+  const el = d3.select("#forest"); el.selectAll("*").remove();
+  const R = coachData.robustness;
+  const W = el.node().clientWidth, narrow = W < 560, rowH = 24, m = { t: narrow ? 40 : 30, r: narrow ? 16 : 150, b: 30, l: narrow ? 112 : 230 };
+  const SHORT = { "Situation only": "Situation only", "+ team fixed effects": "+ team", "+ head-coach fixed effects": "+ head coach",
+                  "+ coach FE + home, wind, spread": "+ coach + conditions" };
+  const H = m.t + m.b + rowH * R.length;
+  const svg = el.append("svg").attr("width", W).attr("height", H);
+  const x = d3.scaleLinear([0.8, 3.5], [m.l, W - m.r]);
+  const y = d3.scaleBand(R.map(d => d.model), [m.t, H - m.b]).padding(.3);
+  svg.append("text").attr("x", 0).attr("y", 14).attr("font-size", 12).attr("font-weight", 700).attr("fill", "var(--ink)")
+    .text("Odds of going for it, 2025 vs 2010 (95% CI)");
+  svg.append("g").attr("class", "grid").attr("transform", `translate(0,${H - m.b})`)
+    .call(d3.axisBottom(x).ticks(6).tickSize(-(H - m.b - m.t)).tickFormat(""));
+  svg.append("g").attr("class", "axis").attr("transform", `translate(0,${H - m.b})`)
+    .call(d3.axisBottom(x).ticks(6).tickFormat(d => d + "×")).select(".domain").remove();
+  svg.append("line").attr("x1", x(1)).attr("x2", x(1)).attr("y1", m.t - 4).attr("y2", H - m.b).attr("stroke", "var(--ink-3)").attr("stroke-dasharray", "3 3");
+  svg.append("text").attr("x", x(1) + 4).attr("y", m.t - 6).attr("font-size", 10).attr("fill", "var(--ink-3)").text("no change");
+  const g = svg.append("g").selectAll("g").data(R).join("g").attr("transform", d => `translate(0,${y(d.model) + y.bandwidth() / 2})`)
+    .on("mousemove", (e, d) => showTip(e, `<div class="t">${d.model}</div>Odds ratio <b>${d.or_2025.toFixed(2)}×</b><br>95% CI ${d.ci_low.toFixed(2)}–${d.ci_high.toFixed(2)}`))
+    .on("mouseleave", hideTip);
+  g.append("text").attr("x", m.l - 10).attr("dy", 4).attr("text-anchor", "end").attr("font-size", narrow ? 10 : 11).attr("fill", "var(--ink-2)").text(d => narrow ? (SHORT[d.model] || d.model) : d.model);
+  g.append("line").attr("x1", d => x(d.ci_low)).attr("x2", d => x(d.ci_high)).attr("stroke", "var(--team)").attr("stroke-width", 3).attr("opacity", .35);
+  g.append("circle").attr("cx", d => x(d.or_2025)).attr("r", 5).attr("fill", "var(--team)");
+  if (!narrow) g.append("text").attr("x", d => x(d.ci_high) + 8).attr("dy", 4).attr("font-size", 11).attr("fill", "var(--ink-2)")
+    .text(d => `${d.or_2025.toFixed(2)}×  (${d.ci_low.toFixed(2)}–${d.ci_high.toFixed(2)})`);
 }
 </script>
 </body>
