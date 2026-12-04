@@ -51,6 +51,8 @@
   .scale .bar { width: 160px; height: 10px; border-radius: 3px; }
   .wide { padding: 0 32px 24px; max-width: 1280px; margin: 0 auto; }
   .dotrow { cursor: pointer; }
+  .callout { margin: 4px 0 10px; padding: 8px 12px; border-left: 3px solid var(--team); background: #f3f7fd; border-radius: 0 8px 8px 0; font-size: 13px; color: var(--ink-2); }
+  .callout b { color: var(--ink); }
   footer { max-width: 1280px; margin: 0 auto; padding: 4px 32px 32px; color: var(--ink-3); font-size: 12px; }
   footer a { color: var(--ink-2); }
   details { margin-top: 8px; font-size: 12px; color: var(--ink-2); }
@@ -98,11 +100,15 @@
 </main>
 <section class="wide">
   <div class="card">
-    <h2 id="dot-title">Every team goes for it more than in 2010–14</h2>
-    <p class="note" id="dot-note"></p>
+    <div style="display:flex;justify-content:space-between;align-items:start;gap:12px;flex-wrap:wrap">
+      <div><h2 id="dot-title">Every team goes for it more than in 2010–14</h2>
+      <p class="note" id="dot-note"></p></div>
+      <span class="seg" id="f-dots"><button data-v="team" class="on">Teams</button><button data-v="coach">Head coaches</button></span>
+    </div>
+    <p class="callout" id="dot-callout"></p>
     <div id="dots"></div>
     <div class="legend"><span><b style="color:#a8a7a1">●</b> 2010–14</span><span><b style="color:var(--team)">●</b> 2021–25</span>
-      <span style="color:var(--ink-3)">Click a team to select it in the charts above.</span></div>
+      <span style="color:var(--ink-3)" id="dot-hint">Click a team to select it in the charts above.</span></div>
   </div>
 </section>
 <footer>
@@ -120,12 +126,14 @@ const DIST_LBL = {"1":"1 yd", "2-3":"2–3 yd", "4-6":"4–6 yd", "7-10":"7–10
 const SCORE = ["Trail 9+", "Trail 1-8", "Tied", "Lead 1-8", "Lead 9+"];
 const TIME = ["Q1-Q3", "Q4", "OT"];
 const MIN_N = 20;
-const st = { team: "ALL", score: "ALL", time: "ALL", season: "2025", mode: "rate" };
+const st = { team: "ALL", score: "ALL", time: "ALL", season: "2025", mode: "rate", dots: "team" };
+let coachData = null;
 const pct = d3.format(".0%"), pct1 = d3.format(".1%");
 const tip = d3.select("#tip");
 let rows;
 
-d3.json("data/fourth_down_agg.json").then(raw => {
+Promise.all([d3.json("data/fourth_down_agg.json"), d3.json("data/coaches.json")]).then(([raw, cj]) => {
+  coachData = cj;
   const c = raw.cols;
   rows = raw.rows.map(r => Object.fromEntries(c.map((k, i) => [k, r[i]])));
   const teams = [...new Set(rows.map(r => r.posteam))].sort();
@@ -139,6 +147,7 @@ d3.json("data/fourth_down_agg.json").then(raw => {
   ["team", "score", "time", "season"].forEach(k =>
     d3.select("#f-" + k).on("change", e => { st[k] = e.target.value; draw(); }));
   seg("#f-mode", "mode");
+  seg("#f-dots", "dots");
   draw();
   window.addEventListener("resize", draw);
 });
@@ -353,13 +362,14 @@ function drawDots() {
   // connected dot plot: each team's attempt rate, 2010-14 vs 2021-25, under the score/time filters
   const el = d3.select("#dots"); el.selectAll("*").remove();
   const data = filt({ team: "ALL" });
-  const per = d3.rollup(data, v => {
+  const coachMode = st.dots === "coach";
+  const per = coachMode ? new Map(coachData.coaches.map(c => [c.coach, c])) : d3.rollup(data, v => {
     const e = sum(v.filter(r => r.season <= 2014)), l = sum(v.filter(r => r.season >= 2021));
     return { e: e.n ? e.g / e.n : null, en: e.n, l: l.n ? l.g / l.n : null, ln: l.n };
   }, r => r.posteam);
-  const teams = [...per].map(([t, v]) => ({ t, ...v })).filter(d => d.e != null && d.l != null)
+  const teams = [...per].map(([t, v]) => ({ t, e: v.e, en: v.en, l: v.l, ln: v.ln })).filter(d => d.e != null && d.l != null)
     .sort((a, b) => b.l - a.l);
-  const W = el.node().clientWidth, rowH = 17, m = { t: 22, r: 70, b: 34, l: 44 };
+  const W = el.node().clientWidth, rowH = coachMode ? 22 : 17, m = { t: 22, r: 70, b: 34, l: coachMode ? 112 : 44 };
   const H = m.t + m.b + rowH * teams.length;
   const svg = el.append("svg").attr("width", W).attr("height", H);
   const ext = d3.extent(teams.flatMap(d => [d.e, d.l]));
@@ -370,7 +380,8 @@ function drawDots() {
   svg.append("g").attr("class", "axis").attr("transform", `translate(0,${H - m.b})`)
     .call(d3.axisBottom(x).ticks(6).tickFormat(pct)).select(".domain").remove();
   svg.append("text").attr("class", "axis-title").attr("x", (m.l + W - m.r) / 2).attr("y", H - 2).attr("text-anchor", "middle").text("Fourth-down attempt rate");
-  const lg = sum(data.filter(r => r.season >= 2021)), lg0 = sum(data.filter(r => r.season <= 2014));
+  const lgData = coachMode ? rows : data;
+  const lg = sum(lgData.filter(r => r.season >= 2021)), lg0 = sum(lgData.filter(r => r.season <= 2014));
   [[lg0, "#a8a7a1", "League 2010–14"], [lg, "var(--team)", "League 2021–25"]].forEach(([t, c, lab], i) => {
     svg.append("line").attr("x1", x(t.g / t.n)).attr("x2", x(t.g / t.n)).attr("y1", m.t - 4).attr("y2", H - m.b)
       .attr("stroke", c).attr("stroke-dasharray", "3 3").attr("opacity", .8);
@@ -379,11 +390,11 @@ function drawDots() {
   });
   const row = svg.append("g").selectAll("g").data(teams).join("g").attr("class", "dotrow")
     .attr("transform", d => `translate(0,${y(d.t) + y.bandwidth() / 2})`)
-    .on("click", (e, d) => { st.team = st.team === d.t ? "ALL" : d.t; d3.select("#f-team").property("value", st.team); hideTip(); draw(); })
-    .on("mousemove", (e, d) => showTip(e, `<div class="t">${d.t}</div>2010–14: <b>${pct1(d.e)}</b> (${d.en} opps)<br>2021–25: <b>${pct1(d.l)}</b> (${d.ln} opps)<br>Change: <b>${d.l >= d.e ? "+" : "−"}${Math.abs((d.l - d.e) * 100).toFixed(1)} pts</b>` + (d.en < MIN_N || d.ln < MIN_N ? `<br><span class="w">Small sample</span>` : "")))
+    .on("click", (e, d) => { if (coachMode) return; st.team = st.team === d.t ? "ALL" : d.t; d3.select("#f-team").property("value", st.team); hideTip(); draw(); })
+    .on("mousemove", (e, d) => showTip(e, `<div class="t">${d.t}</div>2010–14: <b>${pct1(d.e)}</b> (${d.en} opps)<br>2021–25: <b>${pct1(d.l)}</b> (${d.ln} opps)<br>Change: <b>${d.l >= d.e ? "+" : "−"}${Math.abs((d.l - d.e) * 100).toFixed(1)} pts</b>` + (d.en < 100 || d.ln < 100 ? `<br><span class="w">Small sample in one period (under 100 opportunities)</span>` : "")))
     .on("mouseleave", hideTip);
   row.append("rect").attr("x", 0).attr("y", -rowH / 2).attr("width", W).attr("height", rowH)
-    .attr("fill", "var(--team)").attr("opacity", d => d.t === st.team ? .1 : 0);
+    .attr("fill", "var(--team)").attr("opacity", d => !coachMode && d.t === st.team ? .1 : 0);
   row.append("line").attr("x1", d => x(d.e)).attr("x2", d => x(d.l)).attr("stroke", d => d.l >= d.e ? "#d6d5d0" : "#e7b7a3").attr("stroke-width", 2.5);
   row.append("circle").attr("cx", d => x(d.e)).attr("r", 4.5).attr("fill", "#a8a7a1");
   row.append("circle").attr("cx", d => x(d.l)).attr("r", 4.5).attr("fill", "var(--team)");
@@ -392,10 +403,17 @@ function drawDots() {
   row.append("text").attr("x", d => x(Math.max(d.e, d.l)) + 8).attr("dy", 4).attr("font-size", 10).attr("fill", "var(--ink-3)")
     .text(d => (d.l >= d.e ? "+" : "−") + Math.abs(Math.round((d.l - d.e) * 100)));
   const up = teams.filter(d => d.l > d.e).length;
-  d3.select("#dot-title").text(up === teams.length ? `All ${teams.length} teams go for it more than in 2010–14`
-    : `${up} of ${teams.length} teams go for it more than in 2010–14`);
+  const noun = coachMode ? "head coaches who coached in both eras" : "teams";
+  d3.select("#dot-title").text(up === teams.length ? `All ${teams.length} ${noun} go for it more than in 2010–14`
+    : `${up} of ${teams.length} ${noun} go for it more than in 2010–14`);
+  d3.select("#dot-callout").html(`<b>It's not just new coaches.</b> In a logistic regression that controls for game situation and the head coach `
+    + `(plus home field, wind and point spread), the odds of going for it are still <b>${coachData.or_full.toFixed(1)}× higher in 2025 than in 2010</b> `
+    + `(95% CI ${coachData.ci_full[0].toFixed(1)}–${coachData.ci_full[1].toFixed(1)}), compared with ${coachData.or_situation.toFixed(1)}× without the coach control.`);
+  d3.select("#dot-hint").text(coachMode ? "Hover a coach for sample sizes." : "Click a team to select it in the charts above.");
   const scope = [st.score !== "ALL" ? st.score.replace("-", "–") : null, st.time !== "ALL" ? st.time.replace("-", "–") : null].filter(Boolean).join(", ");
-  d3.select("#dot-note").text("Attempt rate by team, sorted by 2021–25 · " + (scope || "all situations") + ". Numbers = change in points.");
+  d3.select("#dot-note").text(coachMode
+    ? "Same head coach, 2010–14 vs 2021–25, all situations (score/time filters don't apply). Dashed lines = league. Numbers = change in points."
+    : "Attempt rate by team, sorted by 2021–25 · " + (scope || "all situations") + ". Numbers = change in points.");
 }
 </script>
 </body>

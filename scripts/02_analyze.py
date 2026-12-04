@@ -159,6 +159,20 @@ both = both.sort_values("change_pts", ascending=False)
 print("\nsame coach, 2010-14 vs 2021-25:\n", both.round(3))
 res["coach_both_periods"] = both.reset_index().round(4).to_dict("records")
 
+# web: coaches in both periods (rate + opportunities per period) and the headline odds ratio
+cn = (dfc[dfc.period != "2015-20"].groupby(["coach", "period"]).size().unstack())
+web_coach = [{"coach": c, "e": round(float(row["2010-14"]), 4), "en": int(cn.loc[c, "2010-14"]),
+              "l": round(float(row["2021-25"]), 4), "ln": int(cn.loc[c, "2021-25"])}
+             for c, row in both.iterrows()]
+rb = rob.set_index("model")
+json.dump({"coaches": web_coach,
+           "or_situation": float(rb.loc["Situation only", "or_2025"]),
+           "or_coach": float(rb.loc["+ head-coach fixed effects", "or_2025"]),
+           "or_full": float(rb.loc["+ coach FE + home, wind, spread", "or_2025"]),
+           "ci_full": [float(rb.loc["+ coach FE + home, wind, spread", "ci_low"]),
+                       float(rb.loc["+ coach FE + home, wind, spread", "ci_high"])]},
+          open(WEB / "coaches.json", "w"), indent=1)
+
 # 4. Team-level rates -------------------------------------------------------
 team = df.groupby(["season", "posteam"]).agg(opps=("go", "size"), go=("go", "sum")).reset_index()
 team["rate"] = team.go / team.opps

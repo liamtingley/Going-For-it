@@ -88,13 +88,13 @@ Odds of going for it in 2025 vs 2010, same situation (`figures/fig_robustness.pn
 
 ## Web app (GitHub Pages)
 
-The app is entirely in `docs/` and needs only three files:
+The app is entirely in `docs/`:
 
 - `docs/index.html`: the page and all D3 chart code
 - `docs/lib/d3.min.js`: the D3 library (bundled, so no internet CDN is needed)
-- `docs/data/fourth_down_agg.json`: the data, written by `scripts/02_analyze.py`
+- `docs/data/fourth_down_agg.json` and `docs/data/coaches.json`: the data, written by `scripts/02_analyze.py`
 
-It has three linked views: the season trend line, a heatmap drawn on a football field (column widths match the yards each zone covers, with yard lines and end zones), and a connected dot plot of every team's attempt rate in 2010–14 vs 2021–25. Clicking a team in the dot plot selects it in the other two charts.
+It has three linked views: the season trend line, a heatmap drawn on a football field (column widths match the yards each zone covers, with yard lines and end zones), and a connected dot plot of every team's attempt rate in 2010–14 vs 2021–25. Clicking a team in the dot plot selects it in the other two charts. A **Teams / Head coaches** switch on the dot plot shows the 16 head coaches who coached in both periods, with a callout giving the coach-controlled odds ratio (`docs/data/coaches.json`, written by `02_analyze.py`).
 
 You do not need to run Python to use the app. Rerun the scripts only if you change the analysis.
 

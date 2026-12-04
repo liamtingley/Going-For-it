@@ -1,0 +1,123 @@
+{
+ "coaches": [
+  {
+   "coach": "Todd Bowles",
+   "e": 0.0417,
+   "en": 24,
+   "l": 0.1828,
+   "ln": 487
+  },
+  {
+   "coach": "Ron Rivera",
+   "e": 0.0974,
+   "en": 431,
+   "l": 0.2216,
+   "ln": 388
+  },
+  {
+   "coach": "Lovie Smith",
+   "e": 0.0828,
+   "en": 483,
+   "l": 0.1818,
+   "ln": 143
+  },
+  {
+   "coach": "Bruce Arians",
+   "e": 0.0522,
+   "en": 249,
+   "l": 0.1509,
+   "ln": 106
+  },
+  {
+   "coach": "Raheem Morris",
+   "e": 0.1515,
+   "en": 231,
+   "l": 0.2408,
+   "ln": 245
+  },
+  {
+   "coach": "Mike McCarthy",
+   "e": 0.1089,
+   "en": 514,
+   "l": 0.1966,
+   "ln": 473
+  },
+  {
+   "coach": "John Harbaugh",
+   "e": 0.1053,
+   "en": 617,
+   "l": 0.1776,
+   "ln": 563
+  },
+  {
+   "coach": "Mike Zimmer",
+   "e": 0.1026,
+   "en": 117,
+   "l": 0.1679,
+   "ln": 131
+  },
+  {
+   "coach": "Mike Tomlin",
+   "e": 0.0906,
+   "en": 552,
+   "l": 0.15,
+   "ln": 640
+  },
+  {
+   "coach": "Andy Reid",
+   "e": 0.1265,
+   "en": 593,
+   "l": 0.1827,
+   "ln": 520
+  },
+  {
+   "coach": "Josh McDaniels",
+   "e": 0.1531,
+   "en": 98,
+   "l": 0.2083,
+   "ln": 168
+  },
+  {
+   "coach": "Pete Carroll",
+   "e": 0.1198,
+   "en": 601,
+   "l": 0.1649,
+   "ln": 485
+  },
+  {
+   "coach": "Dennis Allen",
+   "e": 0.1099,
+   "en": 282,
+   "l": 0.15,
+   "ln": 380
+  },
+  {
+   "coach": "Jim Harbaugh",
+   "e": 0.1082,
+   "en": 499,
+   "l": 0.1469,
+   "ln": 245
+  },
+  {
+   "coach": "Bill Belichick",
+   "e": 0.1206,
+   "en": 539,
+   "l": 0.1425,
+   "ln": 379
+  },
+  {
+   "coach": "Sean Payton",
+   "e": 0.1384,
+   "en": 383,
+   "l": 0.1598,
+   "ln": 513
+  }
+ ],
+ "or_situation": 2.72,
+ "or_coach": 2.57,
+ "or_full": 2.57,
+ "ci_full": [
+  2.1,
+  3.14
+ ]
+}
