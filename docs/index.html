@@ -46,9 +46,11 @@
   #tip .t { font-weight: 700; margin-bottom: 2px; }
   #tip .w { color: var(--accent); font-weight: 600; }
   .cell { cursor: pointer; }
-  .cell.thin { opacity: .35; }
+  .cell.thin .fill, .cell.thin text { opacity: .35; }
   .scale { display:flex; align-items:center; gap:8px; font-size:11px; color:var(--ink-2); margin-top:6px; }
   .scale .bar { width: 160px; height: 10px; border-radius: 3px; }
+  .wide { padding: 0 32px 24px; max-width: 1280px; margin: 0 auto; }
+  .dotrow { cursor: pointer; }
   footer { max-width: 1280px; margin: 0 auto; padding: 4px 32px 32px; color: var(--ink-3); font-size: 12px; }
   footer a { color: var(--ink-2); }
   details { margin-top: 8px; font-size: 12px; color: var(--ink-2); }
@@ -61,7 +63,7 @@
 <header>
   <div class="kicker">Going for It · NFL fourth-down explorer</div>
   <h1>How often do NFL teams go for it on fourth down?</h1>
-  <p class="sub">Every regular-season fourth down from 2010 to 2025 (60,679 plays). <b>Attempt rate</b> = go-for-it plays ÷ (go-for-it + punts + field-goal tries). Filters apply to both charts. Click a season on the trend line to update the heatmap.</p>
+  <p class="sub">Every regular-season fourth down from 2010 to 2025 (60,679 plays). <b>Attempt rate</b> = go-for-it plays ÷ (go-for-it + punts + field-goal tries). Filters apply to all charts. Click a season on the trend line to update the heatmap.</p>
 </header>
 
 <section class="filters">
@@ -94,7 +96,15 @@
     <details><summary>Table view</summary><div id="heat-table"></div></details>
   </div>
 </main>
-
+<section class="wide">
+  <div class="card">
+    <h2 id="dot-title">Every team goes for it more than in 2010–14</h2>
+    <p class="note" id="dot-note"></p>
+    <div id="dots"></div>
+    <div class="legend"><span><b style="color:#a8a7a1">●</b> 2010–14</span><span><b style="color:var(--team)">●</b> 2021–25</span>
+      <span style="color:var(--ink-3)">Click a team to select it in the charts above.</span></div>
+  </div>
+</section>
 <footer>
   Data: <a href="https://github.com/nflverse/nflverse-data">nflverse play-by-play</a> (CC-BY 4.0), regular season only.
   Excludes plays nullified by penalty, kneels and spikes. Cells with fewer than 20 opportunities are faded.
@@ -164,7 +174,7 @@ function showTip(e, html) {
 }
 const hideTip = () => tip.style("opacity", 0);
 
-function draw() { drawStats(); drawLine(); drawHeat(); }
+function draw() { drawStats(); drawLine(); drawHeat(); drawDots(); }
 
 function drawStats() {
   const lg = filt({ team: "ALL" });
@@ -266,12 +276,25 @@ function cellStats(data, s) {
 
 function drawHeat() {
   const el = d3.select("#heat"); el.selectAll("*").remove();
-  const W = el.node().clientWidth, H = 330, m = { t: 8, r: 8, b: 48, l: 64 };
+  const W = el.node().clientWidth, H = 360, m = { t: 26, r: 6, b: 62, l: 58 };
   const svg = el.append("svg").attr("width", W).attr("height", H);
   const data = filt();
+  // field coordinates: yards from the offense's own goal line; end zones are -10..0 and 100..110
+  const fx = d3.scaleLinear([-10, 110], [m.l, W - m.r]);
+  const EDGES = [0, 25.5, 49.5, 60.5, 80.5, 100];
+  const x = f => fx(EDGES[FIELD.indexOf(f)]);
+  x.bandwidth = f => fx(EDGES[FIELD.indexOf(f) + 1]) - fx(EDGES[FIELD.indexOf(f)]);
+  const top = m.t, bot = H - m.b;
+  svg.append("rect").attr("x", fx(-10)).attr("y", top).attr("width", fx(110) - fx(-10)).attr("height", bot - top).attr("fill", "#3d7a3a");
+  [[-10, "OWN"], [100, "OPP"]].forEach(([x0, lab]) => {
+    svg.append("rect").attr("x", fx(x0)).attr("y", top).attr("width", fx(x0 + 10) - fx(x0)).attr("height", bot - top).attr("fill", "#2f6330");
+    const cx = fx(x0 + 5), cy = (top + bot) / 2;
+    svg.append("text").attr("transform", `translate(${cx},${cy}) rotate(${x0 < 0 ? -90 : 90})`).attr("text-anchor", "middle")
+      .attr("dy", 4).attr("fill", "#fff").attr("font-size", 11).attr("font-weight", 700).attr("letter-spacing", ".08em")
+      .text(lab + " END ZONE");
+  });
   const cur = cellStats(data, st.season), base = cellStats(data, "2010-2014");
-  const x = d3.scaleBand(FIELD, [m.l, W - m.r]).padding(0.04);
-  const y = d3.scaleBand(DIST, [m.t, H - m.b]).padding(0.06);
+  const y = d3.scaleBand(DIST, [top, bot]).padding(0);
   const change = st.mode === "change";
   const color = change
     ? d3.scaleLinear([-0.2, 0, 0.45], ["#256abf", "#f2f1ee", "#c4441b"]).clamp(true)
@@ -286,10 +309,11 @@ function drawHeat() {
   }));
   const g = svg.append("g").selectAll("g").data(cells).join("g").attr("class", d => "cell" + (d.n < MIN_N || (change && d.bn < MIN_N) ? " thin" : ""))
     .attr("transform", d => `translate(${x(d.f)},${y(d.d)})`);
-  g.append("rect").attr("width", x.bandwidth()).attr("height", y.bandwidth()).attr("rx", 4)
-    .attr("fill", d => d.val == null ? "#f2f1ee" : color(d.val));
-  g.append("text").attr("x", x.bandwidth() / 2).attr("y", y.bandwidth() / 2 + 4).attr("text-anchor", "middle")
-    .attr("font-size", 12).attr("font-weight", 600)
+  g.append("rect").attr("width", d => x.bandwidth(d.f)).attr("height", y.bandwidth()).attr("fill", "#fff");
+  g.append("rect").attr("class", "fill").attr("width", d => x.bandwidth(d.f)).attr("height", y.bandwidth())
+    .attr("fill", d => d.val == null ? "#f2f1ee" : color(d.val)).attr("stroke", "#fff").attr("stroke-width", 1);
+  g.append("text").attr("x", d => x.bandwidth(d.f) / 2).attr("y", y.bandwidth() / 2 + 4).attr("text-anchor", "middle")
+    .attr("font-size", 11.5).attr("font-weight", 700)
     .attr("fill", d => d.val == null ? "var(--ink-3)" : (change ? (Math.abs(d.val) > .25 ? "#fff" : "var(--ink)") : (d.val > .45 ? "#fff" : "var(--ink)")))
     .text(d => d.val == null ? "–" : change ? (Math.round(d.val * 100) === 0 ? "0" : (d.val > 0 ? "+" : "−") + Math.round(Math.abs(d.val) * 100)) : pct(d.val));
   g.on("mousemove", (e, d) => {
@@ -300,12 +324,19 @@ function drawHeat() {
     showTip(e, h);
   }).on("mouseleave", hideTip);
 
-  svg.append("g").attr("class", "axis").attr("transform", `translate(0,${H - m.b})`)
-    .call(d3.axisBottom(x).tickSize(0).tickFormat((d, i) => FIELD_LBL[i])).select(".domain").remove();
-  svg.append("g").attr("class", "axis").attr("transform", `translate(${m.l},0)`)
-    .call(d3.axisLeft(y).tickSize(0).tickFormat(d => DIST_LBL[d])).select(".domain").remove();
-  svg.append("text").attr("class", "axis-title").attr("x", (m.l + W - m.r) / 2).attr("y", H - 8).attr("text-anchor", "middle").text("Field position (offense driving →)");
-  svg.append("text").attr("class", "axis-title").attr("transform", `translate(12,${(H - m.b) / 2}) rotate(-90)`).attr("text-anchor", "middle").text("Yards to go");
+  // yard lines, hash marks and numbers drawn over the cells
+  const lines = svg.append("g").attr("pointer-events", "none");
+  d3.range(0, 101, 5).forEach(yd => lines.append("line").attr("x1", fx(yd)).attr("x2", fx(yd)).attr("y1", top).attr("y2", bot)
+    .attr("stroke", "#fff").attr("stroke-width", yd % 10 ? .7 : 1.6).attr("opacity", yd % 100 === 0 ? .95 : .5));
+  d3.range(1, 100).forEach(yd => [top, bot - 4].forEach(yy => lines.append("line").attr("x1", fx(yd)).attr("x2", fx(yd))
+    .attr("y1", yy).attr("y2", yy + 4).attr("stroke", "#fff").attr("stroke-width", .6).attr("opacity", .6)));
+  d3.range(10, 100, 10).forEach(yd => [top - 7, bot + 13].forEach(yy => svg.append("text").attr("x", fx(yd)).attr("y", yy)
+    .attr("text-anchor", "middle").attr("font-size", 10).attr("font-weight", 700).attr("fill", "var(--ink-2)").text(yd <= 50 ? yd : 100 - yd)));
+  FIELD.forEach((f, i) => svg.append("text").attr("class", "axis-title").attr("x", x(f) + x.bandwidth(f) / 2).attr("y", bot + 30)
+    .attr("text-anchor", "middle").attr("font-weight", 400).text(W < 520 && i === 2 ? "Mid" : FIELD_LBL[i]));
+  DIST.forEach(d => svg.append("text").attr("class", "axis-title").attr("x", fx(-10) - 6).attr("y", y(d) + y.bandwidth() / 2 + 4)
+    .attr("text-anchor", "end").attr("font-weight", 400).text(DIST_LBL[d]));
+  svg.append("text").attr("class", "axis-title").attr("x", (m.l + W - m.r) / 2).attr("y", H - 6).attr("text-anchor", "middle").text("Field position · offense driving →");
 
   const lab = st.season.replace("-", "–");
   d3.select("#heat-title").text(change ? `Change in attempt rate: ${lab} vs. 2010–14` : `Where teams go for it · ${lab}`);
@@ -317,6 +348,54 @@ function drawHeat() {
   const tb = `<table><tr><th>Yards to go</th>${FIELD_LBL.map(f => `<th>${f}</th>`).join("")}</tr>` +
     DIST.slice().reverse().map(d => `<tr><td>${DIST_LBL[d]}</td>${FIELD.map(f => { const c = cells.find(z => z.f === f && z.d === d); return `<td>${c.val == null ? "–" : change ? (c.val * 100).toFixed(0) : pct(c.val)} <span style="color:var(--ink-3)">(${c.n})</span></td>`; }).join("")}</tr>`).join("") + "</table>";
   d3.select("#heat-table").html(tb);
+}
+function drawDots() {
+  // connected dot plot: each team's attempt rate, 2010-14 vs 2021-25, under the score/time filters
+  const el = d3.select("#dots"); el.selectAll("*").remove();
+  const data = filt({ team: "ALL" });
+  const per = d3.rollup(data, v => {
+    const e = sum(v.filter(r => r.season <= 2014)), l = sum(v.filter(r => r.season >= 2021));
+    return { e: e.n ? e.g / e.n : null, en: e.n, l: l.n ? l.g / l.n : null, ln: l.n };
+  }, r => r.posteam);
+  const teams = [...per].map(([t, v]) => ({ t, ...v })).filter(d => d.e != null && d.l != null)
+    .sort((a, b) => b.l - a.l);
+  const W = el.node().clientWidth, rowH = 17, m = { t: 22, r: 70, b: 34, l: 44 };
+  const H = m.t + m.b + rowH * teams.length;
+  const svg = el.append("svg").attr("width", W).attr("height", H);
+  const ext = d3.extent(teams.flatMap(d => [d.e, d.l]));
+  const x = d3.scaleLinear([Math.max(0, ext[0] - .02), ext[1] + .02], [m.l, W - m.r]).nice();
+  const y = d3.scaleBand(teams.map(d => d.t), [m.t, H - m.b]).padding(.2);
+  svg.append("g").attr("class", "grid").attr("transform", `translate(0,${H - m.b})`)
+    .call(d3.axisBottom(x).ticks(6).tickSize(-(H - m.b - m.t)).tickFormat(""));
+  svg.append("g").attr("class", "axis").attr("transform", `translate(0,${H - m.b})`)
+    .call(d3.axisBottom(x).ticks(6).tickFormat(pct)).select(".domain").remove();
+  svg.append("text").attr("class", "axis-title").attr("x", (m.l + W - m.r) / 2).attr("y", H - 2).attr("text-anchor", "middle").text("Fourth-down attempt rate");
+  const lg = sum(data.filter(r => r.season >= 2021)), lg0 = sum(data.filter(r => r.season <= 2014));
+  [[lg0, "#a8a7a1", "League 2010–14"], [lg, "var(--team)", "League 2021–25"]].forEach(([t, c, lab], i) => {
+    svg.append("line").attr("x1", x(t.g / t.n)).attr("x2", x(t.g / t.n)).attr("y1", m.t - 4).attr("y2", H - m.b)
+      .attr("stroke", c).attr("stroke-dasharray", "3 3").attr("opacity", .8);
+    svg.append("text").attr("x", x(t.g / t.n)).attr("y", m.t - 8).attr("text-anchor", i ? "start" : "end")
+      .attr("dx", i ? 3 : -3).attr("font-size", 10).attr("fill", "var(--ink-2)").text(lab + " " + pct(t.g / t.n));
+  });
+  const row = svg.append("g").selectAll("g").data(teams).join("g").attr("class", "dotrow")
+    .attr("transform", d => `translate(0,${y(d.t) + y.bandwidth() / 2})`)
+    .on("click", (e, d) => { st.team = st.team === d.t ? "ALL" : d.t; d3.select("#f-team").property("value", st.team); hideTip(); draw(); })
+    .on("mousemove", (e, d) => showTip(e, `<div class="t">${d.t}</div>2010–14: <b>${pct1(d.e)}</b> (${d.en} opps)<br>2021–25: <b>${pct1(d.l)}</b> (${d.ln} opps)<br>Change: <b>${d.l >= d.e ? "+" : "−"}${Math.abs((d.l - d.e) * 100).toFixed(1)} pts</b>` + (d.en < MIN_N || d.ln < MIN_N ? `<br><span class="w">Small sample</span>` : "")))
+    .on("mouseleave", hideTip);
+  row.append("rect").attr("x", 0).attr("y", -rowH / 2).attr("width", W).attr("height", rowH)
+    .attr("fill", "var(--team)").attr("opacity", d => d.t === st.team ? .1 : 0);
+  row.append("line").attr("x1", d => x(d.e)).attr("x2", d => x(d.l)).attr("stroke", d => d.l >= d.e ? "#d6d5d0" : "#e7b7a3").attr("stroke-width", 2.5);
+  row.append("circle").attr("cx", d => x(d.e)).attr("r", 4.5).attr("fill", "#a8a7a1");
+  row.append("circle").attr("cx", d => x(d.l)).attr("r", 4.5).attr("fill", "var(--team)");
+  row.append("text").attr("x", m.l - 8).attr("dy", 4).attr("text-anchor", "end").attr("font-size", 11)
+    .attr("font-weight", d => d.t === st.team ? 700 : 400).attr("fill", "var(--ink-2)").text(d => d.t);
+  row.append("text").attr("x", d => x(Math.max(d.e, d.l)) + 8).attr("dy", 4).attr("font-size", 10).attr("fill", "var(--ink-3)")
+    .text(d => (d.l >= d.e ? "+" : "−") + Math.abs(Math.round((d.l - d.e) * 100)));
+  const up = teams.filter(d => d.l > d.e).length;
+  d3.select("#dot-title").text(up === teams.length ? `All ${teams.length} teams go for it more than in 2010–14`
+    : `${up} of ${teams.length} teams go for it more than in 2010–14`);
+  const scope = [st.score !== "ALL" ? st.score.replace("-", "–") : null, st.time !== "ALL" ? st.time.replace("-", "–") : null].filter(Boolean).join(", ");
+  d3.select("#dot-note").text("Attempt rate by team, sorted by 2021–25 · " + (scope || "all situations") + ". Numbers = change in points.");
 }
 </script>
 </body>

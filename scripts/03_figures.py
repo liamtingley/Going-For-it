@@ -111,3 +111,88 @@ ax.set_xlim(0.05, 0.34); ax.set_xlabel("Fourth-down attempt rate")
 ax.legend(frameon=False, loc="lower right")
 ax.set_title("All 32 teams go for it more than in 2010–14", pad=12)
 fig.tight_layout(); fig.savefig(FIG / "fig_team_change.png"); plt.close(fig)
+
+# F. change heatmap drawn on a football field ----------------------------------
+# x = yards from the offense's own goal line (0-100), so each column is as wide as
+# the stretch of field it covers. Rows are yards to go.
+EDGES = [0, 25.5, 49.5, 60.5, 80.5, 100]
+TURF, TURF_D, LINE = "#3d7a3a", "#2f6330", "#ffffff"
+ROWS = ["1", "2-3", "4-6", "7-10", "11+"]          # bottom -> top
+ROWL = ["4th & 1", "2–3 yd", "4–6 yd", "7–10 yd", "11+ yd"]
+fig, ax = plt.subplots(figsize=(12, 5.8), dpi=200)
+ax.set_xlim(-10, 110); ax.set_ylim(-0.9, 5.75); ax.axis("off")
+# turf, end zones
+ax.add_patch(plt.Rectangle((-10, 0), 120, 5, color=TURF, zorder=0))
+for x0, lab in [(-10, "OWN END ZONE"), (100, "OPP END ZONE")]:
+    ax.add_patch(plt.Rectangle((x0, 0), 10, 5, color=TURF_D, zorder=1))
+    ax.text(x0 + 5, 2.5, lab, rotation=90 if x0 < 0 else 270, ha="center", va="center",
+            color="white", fontsize=12, fontweight="bold", alpha=.85, zorder=2)
+# cells
+for j, f in enumerate(FIELD):
+    for i, dbin in enumerate(ROWS):
+        v = h.loc[(f, dbin), "change_pts"]
+        e, l = h.loc[(f, dbin), "rate_2010-14"], h.loc[(f, dbin), "rate_2021-25"]
+        x0, x1 = EDGES[j], EDGES[j + 1]
+        ax.add_patch(plt.Rectangle((x0, i), x1 - x0, 1, facecolor=cmap(TwoSlopeNorm(0, -15, 45)(v)),
+                                   edgecolor="white", lw=1.2, alpha=.96, zorder=2))
+        col = "white" if v > 28 else INK
+        ax.text((x0 + x1) / 2, i + .62, f"{'+' if v >= 0.5 else ''}{v:.0f}", ha="center", va="center",
+                fontsize=14, fontweight="bold", color=col, zorder=4)
+        ax.text((x0 + x1) / 2, i + .28, f"{e:.0%}→{l:.0%}", ha="center", va="center", fontsize=8.5,
+                color=col if v > 28 else INK2, zorder=4)
+# yard lines + hash marks over the cells
+for yd in range(0, 101, 5):
+    ax.plot([yd, yd], [0, 5], color=LINE, lw=2.2 if yd % 10 == 0 else .8,
+            alpha=.9 if yd in (0, 100) else .45, zorder=3)
+for yd in range(1, 100):
+    for yy in (0, 5):
+        ax.plot([yd, yd], [yy, yy + (.08 if yy == 0 else -.08)], color=LINE, lw=.6, alpha=.6, zorder=3)
+# yard numbers above and below the field
+for yd in range(10, 100, 10):
+    n = yd if yd <= 50 else 100 - yd
+    for yy in (-0.22, 5.22):
+        ax.text(yd, yy, str(n), ha="center", va="center", fontsize=11, color=INK2, fontweight="bold")
+# zone labels and row labels
+for j, lab in enumerate(FL):
+    ax.text((EDGES[j] + EDGES[j + 1]) / 2, -0.6, lab, ha="center", va="center", fontsize=10.5, color=INK2)
+for i, lab in enumerate(ROWL):
+    ax.text(-11.5, i + .5, lab, ha="right", va="center", fontsize=11, color=INK2)
+ax.annotate("", xy=(72, 5.55), xytext=(38, 5.55),
+            arrowprops=dict(arrowstyle="-|>", color=INK2, lw=1.5))
+ax.text(55, 5.55, " offense driving ", ha="center", va="center", fontsize=10, color=INK2,
+        bbox=dict(fc="white", ec="none", pad=1))
+ax.set_title("Change in attempt rate on the field, 2010–14 → 2021–25 (percentage points)",
+             pad=4, x=0.02, ha="left")
+fig.subplots_adjust(left=0.08, right=0.99, top=0.92, bottom=0.02)
+fig.savefig(FIG / "fig_heat_field.png"); plt.close(fig)
+
+# G. robustness: 2025-vs-2010 odds ratio under each model ----------------------
+rb = pd.DataFrame(r["robustness"])
+fig, ax = plt.subplots(figsize=(10, 4.2), dpi=200)
+ax.grid(axis="x", color=GRID); ax.set_axisbelow(True)
+yy = np.arange(len(rb))[::-1]
+ax.hlines(yy, rb.ci_low, rb.ci_high, color=BLUE, lw=3, alpha=.35)
+ax.scatter(rb.or_2025, yy, color=BLUE, s=70, zorder=3)
+for yv, (_, row) in zip(yy, rb.iterrows()):
+    ax.text(row.ci_high + .05, yv, f"{row.or_2025:.2f}×  ({row.ci_low:.2f}–{row.ci_high:.2f})",
+            va="center", fontsize=11, color=INK2)
+ax.axvline(1, color=INK3, lw=1, ls=":")
+ax.set_yticks(yy, rb.model); ax.set_xlim(0.8, 4.0)
+ax.set_xlabel("Odds of going for it, 2025 vs 2010 (95% CI)")
+ax.set_title("The 2025 jump survives every control", pad=12)
+fig.tight_layout(); fig.savefig(FIG / "fig_robustness.png"); plt.close(fig)
+
+# H. same head coach, both eras ------------------------------------------------
+cb_ = pd.DataFrame(r["coach_both_periods"]).sort_values("2021-25")
+fig, ax = plt.subplots(figsize=(10, 6), dpi=200)
+ax.grid(axis="x", color=GRID); ax.set_axisbelow(True)
+yy = np.arange(len(cb_))
+ax.hlines(yy, cb_["2010-14"], cb_["2021-25"], color="#d6d5d0", lw=2.5)
+ax.scatter(cb_["2010-14"], yy, color=GRAY, s=40, zorder=3, label="2010–14")
+ax.scatter(cb_["2021-25"], yy, color=BLUE, s=40, zorder=3, label="2021–25")
+ax.set_yticks(yy, cb_.coach); ax.tick_params(axis="y", labelsize=10)
+ax.xaxis.set_major_locator(plt.MultipleLocator(0.05))
+ax.xaxis.set_major_formatter(plt.FuncFormatter(lambda v, _: f"{v:.0%}"))
+ax.set_xlabel("Fourth-down attempt rate"); ax.legend(frameon=False, loc="lower right")
+ax.set_title(f"All {len(cb_)} head coaches active in both eras became more aggressive", pad=12)
+fig.tight_layout(); fig.savefig(FIG / "fig_coach_change.png"); plt.close(fig)

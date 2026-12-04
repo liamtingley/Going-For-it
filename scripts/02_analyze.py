@@ -16,7 +16,7 @@ import statsmodels.formula.api as smf
 
 ROOT = Path(__file__).resolve().parents[1]
 P = ROOT / "data" / "processed"
-WEB = ROOT / "web" / "data"
+WEB = ROOT / "docs" / "data"
 WEB.mkdir(parents=True, exist_ok=True)
 df = pd.read_csv(P / "fourth_downs.csv")
 
@@ -85,6 +85,79 @@ print("\nsituation-adjusted rate:\n", season_adj.round(3))
 print("adjusted odds ratio 2025 vs 2010:", round(odds, 2))
 res["season_adjusted"] = [{"season": int(k), "adj_rate": round(v, 4)} for k, v in adj_rates.items()]
 res["odds_ratio_2025_vs_2010"] = round(float(odds), 2)
+
+# 3b. Robustness: teams, head coaches, and game conditions ------------------
+# Is the rise just a few aggressive teams/coaches entering the league? Add team or
+# head-coach fixed effects; then add home field, wind, and the pregame spread.
+# If the season effect survives coach fixed effects, the change happened *within*
+# coaches, not only because the coaching pool turned over.
+ctx = pd.read_csv(P / "game_context.csv")
+dfc = df.merge(ctx, on=["game_id", "posteam"], how="left", validate="many_to_one")
+SIT = "C(field_bin) + C(dist_bin) + C(score_bin) + C(time_bin)"
+COND = ("home + C(wind_bin, Treatment('Calm (<10 mph)'))"
+        " + C(spread_bin, Treatment('Close (<3)'))")
+models = {
+    "Situation only":                 f"go ~ C(season) + {SIT}",
+    "+ team fixed effects":           f"go ~ C(season) + {SIT} + C(posteam)",
+    "+ head-coach fixed effects":     f"go ~ C(season) + {SIT} + C(coach)",
+    "+ coach FE + home, wind, spread": f"go ~ C(season) + {SIT} + C(coach) + {COND}",
+}
+rob, fits = [], {}
+for name, f in models.items():
+    m = smf.logit(f, data=dfc).fit(disp=0, maxiter=200)
+    fits[name] = m
+    lo, hi = np.exp(m.conf_int().loc["C(season)[T.2025]"])
+    rob.append({"model": name, "or_2025": round(float(np.exp(m.params["C(season)[T.2025]"])), 2),
+                "ci_low": round(float(lo), 2), "ci_high": round(float(hi), 2),
+                "pseudo_r2": round(float(m.prsquared), 3), "aic": round(float(m.aic)),
+                "n_params": int(len(m.params))})
+rob = pd.DataFrame(rob)
+print("\nrobustness: odds ratio of going for it, 2025 vs 2010\n", rob.to_string(index=False))
+res["robustness"] = rob.to_dict("records")
+
+# situation-adjusted trend from the full model (coach FE + conditions)
+full = fits["+ coach FE + home, wind, spread"]
+base = dfc.copy()
+adj_full = {}
+for s in range(2010, 2026):
+    base["season"] = s
+    adj_full[s] = full.predict(base).mean()
+res["season_adjusted_full"] = [{"season": int(k), "adj_rate": round(v, 4)} for k, v in adj_full.items()]
+
+# game-condition effects (odds ratios) from the full model
+cond = []
+for p in full.params.index:
+    if p == "home" or "wind_bin" in p or "spread_bin" in p:
+        lab = "Home team" if p == "home" else p.split("[T.")[1].rstrip("]")
+        lo, hi = np.exp(full.conf_int().loc[p])
+        cond.append({"term": lab, "odds_ratio": round(float(np.exp(full.params[p])), 2),
+                     "ci_low": round(float(lo), 2), "ci_high": round(float(hi), 2),
+                     "p": round(float(full.pvalues[p]), 3)})
+print("\ngame conditions (vs calm wind, close spread, away):\n", pd.DataFrame(cond).to_string(index=False))
+res["conditions"] = cond
+
+# coach aggressiveness net of season, situation and conditions (coaches with 150+ opps)
+copps = dfc.groupby("coach").agg(opps=("go", "size"), go=("go", "sum"),
+                                 first=("season", "min"), last=("season", "max"))
+ce = pd.Series({k.split("[T.")[1].rstrip("]"): v for k, v in full.params.items()
+                if k.startswith("C(coach)")}, name="log_odds")
+ref = sorted(dfc.coach.unique())[0]           # reference coach has effect 0
+ce[ref] = 0.0
+ce = copps.join(ce).query("opps >= 150")
+ce["rel_odds"] = np.exp(ce.log_odds - np.average(ce.log_odds, weights=ce.opps))
+ce = ce.sort_values("rel_odds", ascending=False)
+print("\nmost / least aggressive head coaches (odds vs average coach):")
+print(ce.head(8).round(2)); print(ce.tail(5).round(2))
+res["coach_effects"] = ce.reset_index().rename(columns={"index": "coach"}).round(3).to_dict("records")
+
+# within-coach change: coaches who called plays in both periods
+both = (dfc[dfc.period != "2015-20"].groupby(["coach", "period"]).agg(opps=("go", "size"), go=("go", "sum"))
+        .assign(rate=lambda t: t.go / t.opps).rate.unstack().dropna())
+both = both.join(dfc[dfc.period != "2015-20"].groupby("coach").size().rename("opps"))
+both["change_pts"] = (both["2021-25"] - both["2010-14"]) * 100
+both = both.sort_values("change_pts", ascending=False)
+print("\nsame coach, 2010-14 vs 2021-25:\n", both.round(3))
+res["coach_both_periods"] = both.reset_index().round(4).to_dict("records")
 
 # 4. Team-level rates -------------------------------------------------------
 team = df.groupby(["season", "posteam"]).agg(opps=("go", "size"), go=("go", "sum")).reset_index()
