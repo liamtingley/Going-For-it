@@ -53,6 +53,15 @@
   .dotrow { cursor: pointer; }
   .callout { margin: 4px 0 10px; padding: 8px 12px; border-left: 3px solid var(--team); background: #f3f7fd; border-radius: 0 8px 8px 0; font-size: 13px; color: var(--ink-2); }
   .callout b { color: var(--ink); }
+  .findings, .about { max-width: 1280px; margin: 0 auto; padding: 4px 32px 16px; }
+  .findings h2 { font-size: 16px; margin: 8px 0 6px; }
+  .findings ul { margin: 0; padding-left: 20px; display: grid; grid-template-columns: 1fr 1fr; gap: 6px 28px; color: var(--ink-2); }
+  @media (max-width: 980px) { .findings ul { grid-template-columns: 1fr; } }
+  .findings b { color: var(--ink); }
+  .about details { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 12px 16px; margin: 0 0 10px; font-size: 13px; color: var(--ink-2); }
+  .about summary { cursor: pointer; font-weight: 700; color: var(--ink); font-size: 14px; }
+  .about p, .about ul { max-width: 900px; }
+  .about a { color: var(--team); }
   footer { max-width: 1280px; margin: 0 auto; padding: 4px 32px 32px; color: var(--ink-3); font-size: 12px; }
   footer a { color: var(--ink-2); }
   details { margin-top: 8px; font-size: 12px; color: var(--ink-2); }
@@ -65,7 +74,8 @@
 <header>
   <div class="kicker">Going for It · NFL fourth-down explorer</div>
   <h1>How often do NFL teams go for it on fourth down?</h1>
-  <p class="sub">Every regular-season fourth down from 2010 to 2025 (60,679 plays). <b>Attempt rate</b> = go-for-it plays ÷ (go-for-it + punts + field-goal tries). Filters apply to all charts. Click a season on the trend line to update the heatmap.</p>
+  <p class="sub">Fourth down is football's clearest decision: go for it, punt, or kick a field goal. For years coaches punted far more than win-probability research said they should, and since about 2018 analytics has pushed teams to be more aggressive. This explorer asks: <b>how has the rate at which NFL teams go for it changed from 2010 to 2025, and in which situations did it change most?</b></p>
+  <p class="sub" style="margin-top:8px;color:var(--ink-3);font-size:13px">Every regular-season fourth down, 2010–2025 (60,679 plays). <b>Attempt rate</b> = go-for-it plays ÷ (go-for-it + punts + field-goal tries). Filters apply to the trend line, heatmap and team chart. Click a season on the trend line to update the heatmap.</p>
 </header>
 
 <section class="filters">
@@ -82,6 +92,15 @@
 </section>
 
 <section class="stats" id="stats"></section>
+<section class="findings">
+  <h2>Key findings</h2>
+  <ul>
+    <li><b>The attempt rate nearly doubled</b>, from 12.5% in 2010 to 23.3% in 2025, with most of the jump in 2018–21. Holding the mix of situations fixed, the rate still rises from about 13% to 21%.</li>
+    <li><b>More attempts did not mean worse attempts.</b> About half of attempts converted in 2010–14, and slightly more (54%) in 2021–25.</li>
+    <li><b>The change is concentrated in short yardage near midfield.</b> 4th and 2–3 at midfield went from 20% (2010–14) to 62% (2021–25); long-distance and backed-up situations barely moved.</li>
+    <li><b>It happened within teams and coaches.</b> All 32 teams and all 16 coaches who coached in both eras go for it more, and the odds are still 2.6× higher in 2025 after controlling for head coach.</li>
+  </ul>
+</section>
 
 <main>
   <div class="card">
@@ -114,6 +133,24 @@
     <div class="legend"><span><b style="color:#a8a7a1">●</b> 2010–14</span><span><b style="color:var(--team)">●</b> 2021–25</span>
       <span style="color:var(--ink-3)" id="dot-hint">Click a team to select it in the charts above.</span></div>
   </div>
+</section>
+<section class="about">
+  <details>
+    <summary>Data &amp; methods</summary>
+    <p><b>Data.</b> Play-by-play from <a href="https://github.com/nflverse/nflverse-data">nflverse</a> (CC-BY 4.0), 2010–2025, plus the nflverse games table for each game's head coaches, roof, wind and point spread. Starting from 770,335 plays, we kept regular-season fourth downs that were a run, pass, punt or field-goal try (60,679 plays). Plays nullified by penalties, kneels and spikes were dropped; no play was missing a key field and no outliers were removed. Relocated teams were merged (STL/LAR → LA, SD → LAC, OAK → LV).</p>
+    <p><b>Situations.</b> Plays are grouped by field position (5 zones), yards to go (5 bins), score (5 bins) and time (Q1–Q3, Q4, OT). "Neutral" plays are in regulation, with win probability 10–90% and more than two minutes left in the half.</p>
+    <p><b>Analysis.</b> Attempt rates compare 2010–14 with 2021–25 in each situation. A logistic regression of go-for-it on season plus situation estimates the trend with the situation mix held fixed. It was re-fit with team fixed effects, head-coach fixed effects (120 coaches), and coach effects plus home field, wind and point spread (the odds-ratio chart above). Code: <a href="https://github.com/liamtingley/Going-For-it">github.com/liamtingley/Going-For-it</a>.</p>
+  </details>
+  <details>
+    <summary>Limitations</summary>
+    <ul>
+      <li>The site measures how often teams went for it, not whether each decision was right.</li>
+      <li>Five-bin situations hide variation inside them (4th and 4 is not 4th and 6); finer bins would leave too few plays per cell.</li>
+      <li>The data are observational: the controls do not rule out unmeasured factors such as quarterback or kicker quality.</li>
+      <li>The head coach is assumed to make the call; some teams delegate it, and interim coaches have small samples.</li>
+      <li>Regular season only. Wind is missing for some outdoor games, and single-team, single-season views have many small cells (faded when under 20 plays).</li>
+    </ul>
+  </details>
 </section>
 <footer>
   Data: <a href="https://github.com/nflverse/nflverse-data">nflverse play-by-play</a> (CC-BY 4.0), regular season only.
@@ -209,7 +246,7 @@ function drawStats() {
   const items = [
     [pct1(a.g / a.n), "League attempt rate, 2010"],
     [pct1(b.g / b.n), "League attempt rate, 2025"],
-    [pct(s1.g / s1.n) + " → " + pct(s2.g / s2.n), "4th-and-1 attempt rate, 2010 → 2025"],
+    [pct(s1.g / s1.n) + " → " + pct(s2.g / s2.n), "4th-and-1 attempt rate, 2010 season → 2025 season"],
     [d3.format(",")(lg.reduce((t, r) => t + r.n, 0)), "Fourth-down decisions in current filter, 2010–25"],
   ];
   d3.select("#stats").selectAll(".stat").data(items).join("div").attr("class", "stat")
